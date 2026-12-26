@@ -13,16 +13,19 @@ use crate::{FILE_EXISTS, FILE_IS_A_DIRECTORY, FILE_NOT_A_DIRECTORY, FILE_NOT_FOU
 /// diskFileSystemProviderClient.ts on macOS: FileReadWrite, FileOpenReadWriteClose, FileReadStream, FileFolderCopy,
 /// FileWriteUnlock, FileAtomicRead/Write/Delete, FileClone, FileRealpath, FileAppend, Trash. CASE_SENSITIVITY folds in
 /// PathCaseSensitive on Linux so every reader of this constant, not just Disk, advertises it (#631).
-pub const CAPABILITIES: u32 = 2 | 4 | 16 | 8 | (1 << 13) | (1 << 14) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 19) | (1 << 12) | CASE_SENSITIVITY;
+pub const CAPABILITIES: u32 = 2 | 4 | 16 | 8 | (1 << 13) | (1 << 14) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 19) | TRASH_CAPABILITY | CASE_SENSITIVITY;
 
 /// diskFileSystemProvider.ts adds PathCaseSensitive on Linux, whose file system is case sensitive. Without it a
 /// rename that only changes a name's case is taken for the same path and silently replaces the existing target (#631).
 /// Folded into CAPABILITIES above so Providers and FileUserDataProvider, which the explorer's edits go through, report
 /// it too; macOS and Windows keep the base set.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 const CASE_SENSITIVITY: u32 = crate::PATH_CASE_SENSITIVE;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
 const CASE_SENSITIVITY: u32 = 0;
+
+/// Android has no system trash, so it does not advertise one.
+const TRASH_CAPABILITY: u32 = if cfg!(target_os = "android") { 0 } else { crate::TRASH };
 
 /// The `file` scheme only.
 pub struct Disk;
@@ -183,7 +186,7 @@ fn symlink(link: &Path, _source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(unix)]
-const O_NONBLOCK: i32 = if cfg!(target_os = "linux") { 0o4000 } else { 0x4 };
+const O_NONBLOCK: i32 = if cfg!(any(target_os = "linux", target_os = "android")) { 0o4000 } else { 0x4 };
 
 /// diskFileSystemProvider.ts `openFileForRead` and `NamedPipe.readAll`: opened non-blocking, so a pipe without a writer
 /// does not block the open; a read with the writer open but no data yet is waited on (10ms, doubling to 100ms) until
@@ -316,6 +319,11 @@ impl FileSystem for Disk {
     /// on Linux the freedesktop.org trash, as GIO's `g_file_trash` that Electron calls there).
     fn delete(&mut self, resource: &Resource, recursive: bool, use_trash: bool) -> Result<()> {
         let target = &path(resource)?;
+        #[cfg(target_os = "android")]
+        if use_trash {
+            return Err(provider_error(UNKNOWN, "Android has no trash".to_owned()));
+        }
+        #[cfg(not(target_os = "android"))]
         if use_trash {
             #[cfg_attr(not(target_os = "macos"), allow(unused_mut, reason = "only macOS sets a delete method"))]
             let mut context = trash::TrashContext::default();
@@ -359,7 +367,7 @@ impl crate::operations::WorkingCopyFiles for Disk {
     fn did_run(&mut self, _: crate::operations::FileOperation, _: &[crate::operations::SourceTarget]) {}
 
     fn enable_trash(&mut self) -> bool {
-        true
+        !cfg!(target_os = "android")
     }
 
     fn empty_file(&mut self, _: &Resource) -> Vec<u8> {

@@ -215,7 +215,7 @@ pub fn folder_key(folder: &WorkspaceFolder) -> String {
 /// `extUri.getComparisonKey` of a `file` path: its case kept on Linux, where the disk provider is `PathCaseSensitive`,
 /// else as `comparison_key` folds it.
 pub fn local_folder_key(path: &Path) -> String {
-    if cfg!(target_os = "linux") { format!("{}/", path.to_string_lossy().trim_end_matches('/')) } else { comparison_key(path) }
+    if cfg!(any(target_os = "linux", target_os = "android")) { format!("{}/", path.to_string_lossy().trim_end_matches('/')) } else { comparison_key(path) }
 }
 
 /// `toWorkspaceFolders` keeping each folder's entry (`IWorkspaceFolder.raw`).

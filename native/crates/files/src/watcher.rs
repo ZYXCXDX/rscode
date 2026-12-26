@@ -36,7 +36,7 @@ pub fn coalesce(events: impl IntoIterator<Item = Change>) -> Vec<Change> {
     for event in events {
         // Linux tells `a` from `A`, as in upstream's `toKey`.
         let key = event.path.to_string_lossy();
-        let key = if cfg!(target_os = "linux") { key.into_owned() } else { key.to_lowercase() };
+        let key = if cfg!(any(target_os = "linux", target_os = "android")) { key.into_owned() } else { key.to_lowercase() };
         let Some(&index) = by_key.get(&key) else {
             by_key.insert(key, coalesced.len());
             coalesced.push(Some(event));
@@ -160,7 +160,7 @@ fn is_folder(path: &Path) -> bool {
 /// recursive walk would spend one on every folder the excludes match (issue 301). Elsewhere a recursive watch is one
 /// stream per root (FSEvents, ReadDirectoryChangesW), and an excluded folder costs nothing.
 fn one_folder_at_a_time(recursive: bool, excludes: &[Glob]) -> bool {
-    recursive && !excludes.is_empty() && cfg!(target_os = "linux")
+    recursive && !excludes.is_empty() && cfg!(any(target_os = "linux", target_os = "android"))
 }
 
 /// notify's watcher; `notify::NullWatcher` while a restart has released the failed one and not made the next.
@@ -599,7 +599,7 @@ impl Registrar {
         // parseWatcherPatterns: relative to the watched path, ignoring case but on Linux.
         // What is below an excluded path too, as parcel's ignore: the watch of a link can report a change there.
         let below = excludes.iter().map(|pattern| pattern.trim_end_matches('/')).filter(|pattern| !pattern.is_empty() && !pattern.ends_with("/**")).map(|pattern| format!("{pattern}/**"));
-        let excludes: Vec<Glob> = excludes.iter().cloned().chain(below).map(|pattern| glob::parse(&pattern, glob::Options { ignore_case: !cfg!(target_os = "linux"), ..glob::Options::default() })).collect();
+        let excludes: Vec<Glob> = excludes.iter().cloned().chain(below).map(|pattern| glob::parse(&pattern, glob::Options { ignore_case: !cfg!(any(target_os = "linux", target_os = "android")), ..glob::Options::default() })).collect();
         let real_root = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         // nodejsWatcherLib.ts `doWatchWithExistingWatcher`: notify restarts its one FSEvents stream, resolving every
         // path again, on each watch, so a language server watching thousands of files kept a core busy (issue 116).

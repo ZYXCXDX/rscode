@@ -1,6 +1,8 @@
 name: Android probe
 on:
   workflow_dispatch:
+  push:
+    branches: [android]
 
 permissions:
   contents: read

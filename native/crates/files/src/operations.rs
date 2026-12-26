@@ -243,7 +243,7 @@ fn is_equal_or_parent(resource: &Resource, folder: &Resource) -> bool {
     if resource.scheme != folder.scheme || !resource.authority.eq_ignore_ascii_case(&folder.authority) {
         return false;
     }
-    let ignore_case = resource.scheme != "file" || !cfg!(target_os = "linux");
+    let ignore_case = resource.scheme != "file" || !cfg!(any(target_os = "linux", target_os = "android"));
     let fold = |path: &str| if ignore_case { path.to_lowercase() } else { path.to_owned() };
     let (path, folder) = (fold(&resource.path), fold(folder.path.trim_end_matches('/')));
     path == folder || path.strip_prefix(&folder).is_some_and(|rest| rest.starts_with('/'))

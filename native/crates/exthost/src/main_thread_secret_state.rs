@@ -21,7 +21,7 @@ use crate::rpc::{Arg, Message, Reply};
 use futures::executor::block_on;
 #[cfg(target_os = "linux")]
 use oo7::Error as KeychainError;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "android"))]
 use std::io::Error as KeychainError;
 
 #[cfg(target_os = "windows")]
@@ -49,6 +49,12 @@ enum Secrets {
 }
 
 impl MainThreadSecretState {
+    /// shortcut: no Android Keystore binding yet, so there is no keychain.
+    #[cfg(target_os = "android")]
+    pub fn keychain() -> Result<Self, KeychainError> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+
     /// The default collection of the Secret Service (gnome-keyring, KWallet), unlocked.
     #[cfg(target_os = "linux")]
     pub fn keychain() -> Result<Self, KeychainError> {

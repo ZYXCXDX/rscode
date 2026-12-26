@@ -113,7 +113,7 @@ impl Uri {
     /// resources.ts `extUriBiasedIgnorePathCase.isEqual`: the `toString` of both, the path in lowercase unless it is a
     /// `file` URI on Linux (`ignorePathCasing`).
     pub fn is_equal_biased_ignore_path_case(&self, other: &Uri) -> bool {
-        let key = |uri: &Uri| match uri.scheme != "file" || !cfg!(target_os = "linux") {
+        let key = |uri: &Uri| match uri.scheme != "file" || !cfg!(any(target_os = "linux", target_os = "android")) {
             true => Uri { path: uri.path.to_lowercase(), ..uri.clone() }.to_string(false),
             false => uri.to_string(false),
         };
