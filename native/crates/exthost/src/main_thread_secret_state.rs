@@ -188,6 +188,14 @@ impl MainThreadSecretState {
     }
 
     /// The account of every secret, for `secretStorageService.keys()`.
+    #[cfg(target_os = "android")]
+    fn accounts(&self) -> Result<Vec<String>, KeychainError> {
+        match &self.secrets {
+            Secrets::Memory(secrets) => Ok(secrets.keys().cloned().collect()),
+        }
+    }
+
+    /// The account of every secret, for `secretStorageService.keys()`.
     #[cfg(target_os = "linux")]
     fn accounts(&self) -> Result<Vec<String>, KeychainError> {
         let keyring = match &self.secrets {
