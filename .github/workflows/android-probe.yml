@@ -1,0 +1,58 @@
+name: Android probe
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TARGET: aarch64-linux-android
+      API: "29"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil source VS Code 1.151.0
+        run: git clone --depth 1 --branch 1.151.0 https://github.com/microsoft/vscode upstream
+
+      - name: Pasang target Rust Android
+        working-directory: native
+        run: rustup target add "$TARGET"
+
+      - name: Arahkan compiler ke NDK
+        run: |
+          BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$BIN/${TARGET}${API}-clang"
+            echo "CXX_aarch64_linux_android=$BIN/${TARGET}${API}-clang++"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
+          } >> "$GITHUB_ENV"
+
+      - name: Cek kompilasi crate inti
+        working-directory: native
+        run: |
+          set -o pipefail
+          cargo check --locked --keep-going --target "$TARGET" \
+            -p config -p diff -p files -p search -p storage -p textmate -p exthost \
+            2>&1 | tee ../android-check.log
+
+      - name: Build exthost-probe
+        working-directory: native
+        run: |
+          set -o pipefail
+          cargo build --locked --release --target "$TARGET" -p exthost --bin exthost-probe \
+            2>&1 | tee ../android-build.log
+
+      - name: Simpan log dan hasil
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-probe
+          path: |
+            android-check.log
+            android-build.log
+            native/target/aarch64-linux-android/release/exthost-probe
