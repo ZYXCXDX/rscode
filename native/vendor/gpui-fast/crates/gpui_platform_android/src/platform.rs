@@ -26,7 +26,7 @@ use crate::window::{AndroidWindow, WindowState};
 
 /// `fontdb` does not know where Android keeps its fonts, so these are read by path.
 const FALLBACK_FONT: &[u8] = include_bytes!(
-    "../../../native/vendor/gpui-fast/assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"
+    "../../../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"
 );
 
 const FONTS: [&str; 2] = [
