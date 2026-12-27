@@ -18,6 +18,8 @@ jobs:
       API: "29"
     steps:
       - uses: actions/checkout@v4
+      - name: Ambil source VS Code 1.151.0
+        run: git clone --depth 1 --branch 1.151.0 https://github.com/microsoft/vscode upstream
       - name: Pasang target Rust Android
         working-directory: native
         run: rustup target add "$TARGET"
