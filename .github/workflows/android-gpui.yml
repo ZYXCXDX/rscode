@@ -30,6 +30,26 @@ jobs:
             echo "AR_aarch64_linux_android=$BIN/llvm-ar"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
           } >> "$GITHUB_ENV"
-      - name: Cek gpui dan renderer wgpu
+      - name: Cek gpui
         working-directory: native
-        run: cargo check --locked --keep-going --target "$TARGET" -p gpui -p gpui_renderer_wgpu
+        run: cargo check --locked --keep-going --target "$TARGET" -p gpui
+      # Renderer hanya dipakai oleh backend Linux, jadi `-p` tidak bisa memilihnya untuk Android:
+      # crate sementara di runner ini menjadikannya dependensi biasa.
+      - name: Cek renderer wgpu
+        if: success() || failure()
+        working-directory: native
+        run: |
+          mkdir -p crates/zz-android-check/src
+          touch crates/zz-android-check/src/lib.rs
+          REV=$(sed -n 's/^gpui = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          cat > crates/zz-android-check/Cargo.toml <<EOF
+          [package]
+          name = "android-gpui-check"
+          version = "0.0.0"
+          edition = "2024"
+
+          [dependencies]
+          gpui.workspace = true
+          gpui_renderer_wgpu = { git = "https://github.com/longbridge/gpui-fast", rev = "$REV" }
+          EOF
+          cargo check --keep-going --target "$TARGET" -p android-gpui-check
