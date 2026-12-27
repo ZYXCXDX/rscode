@@ -1,0 +1,25 @@
+diff --git a/src/vs/base/common/platform.ts b/src/vs/base/common/platform.ts
+index 11f3b1a..1e58267 100644
+--- a/src/vs/base/common/platform.ts
++++ b/src/vs/base/common/platform.ts
+@@ -76,7 +76,7 @@ declare const navigator: INavigator;
+ if (typeof nodeProcess === 'object') {
+ 	_isWindows = (nodeProcess.platform === 'win32');
+ 	_isMacintosh = (nodeProcess.platform === 'darwin');
+-	_isLinux = (nodeProcess.platform === 'linux');
++	_isLinux = (nodeProcess.platform === 'linux' || nodeProcess.platform === 'android');
+ 	_isLinuxSnap = _isLinux && !!nodeProcess.env['SNAP'] && !!nodeProcess.env['SNAP_REVISION'];
+ 	_isElectron = isElectronProcess;
+ 	_isCI = !!nodeProcess.env['CI'] || !!nodeProcess.env['BUILD_ARTIFACTSTAGINGDIRECTORY'] || !!nodeProcess.env['GITHUB_WORKSPACE'];
+diff --git a/src/vs/platform/environment/node/userDataPath.ts b/src/vs/platform/environment/node/userDataPath.ts
+index 98b4411..0c8988e 100644
+--- a/src/vs/platform/environment/node/userDataPath.ts
++++ b/src/vs/platform/environment/node/userDataPath.ts
+@@ -96,6 +96,7 @@ export function getDefaultUserDataPath(productName: string): string {
+ 			appDataPath = join(homedir(), 'Library', 'Application Support');
+ 			break;
+ 		case 'linux':
++		case 'android':
+ 			appDataPath = process.env['XDG_CONFIG_HOME'] || join(homedir(), '.config');
+ 			break;
+ 		default:

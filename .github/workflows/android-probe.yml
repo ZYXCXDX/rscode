@@ -49,6 +49,45 @@ jobs:
           cargo build --locked --release --target "$TARGET" -p exthost --bin exthost-probe \
             2>&1 | tee ../android-build.log
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Bundle extension host
+        run: EXTHOST_BUNDLE_ONLY=1 bun port/tools/build/build-exthost
+
+      - name: Susun paket Termux
+        run: |
+          mkdir -p package/out-exthost
+          (cd out-exthost && tar --exclude=./build --exclude=./node_modules -cf - .) | tar -xf - -C package/out-exthost
+          cp -R port/android-probe/extensions port/android-probe/run.sh package/
+          node -e 'const d = require("./upstream/package.json").dependencies; require("fs").writeFileSync("package/package.json", JSON.stringify({ type: "module", private: true, dependencies: d }, null, 2))'
+          (cd package && npm install --omit=dev --ignore-scripts --no-audit --no-fund --legacy-peer-deps)
+
+      # Paket yang sama diuji dulu di runner dengan probe Linux
+      - name: Uji paket di runner
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+          (cd native && cargo build --locked --release -p exthost --bin exthost-probe)
+          cp native/target/release/exthost-probe package/
+          package/run.sh
+
+      - name: Kemas untuk Android
+        run: |
+          rm package/exthost-probe package/report.json package/error.log
+          cp "native/target/$TARGET/release/exthost-probe" package/
+          tar -czf rscode-probe.tar.gz -C package .
+
+      - name: Unggah paket Termux
+        uses: actions/upload-artifact@v4
+        with:
+          name: rscode-probe-termux
+          path: rscode-probe.tar.gz
+
       - name: Simpan log dan hasil
         if: always()
         uses: actions/upload-artifact@v4
@@ -57,4 +96,6 @@ jobs:
           path: |
             android-check.log
             android-build.log
+            package/report.json
+            package/error.log
             native/target/aarch64-linux-android/release/exthost-probe
