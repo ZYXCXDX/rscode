@@ -1,0 +1,42 @@
+# Langkah 4a: crate rscode mana yang belum terkompilasi untuk Android?
+name: Android Workspace
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+    paths: [".github/workflows/android-workspace.yml", "native/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TARGET: aarch64-linux-android
+      API: "29"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang target Rust Android
+        working-directory: native
+        run: rustup target add "$TARGET"
+      - name: Arahkan compiler ke NDK
+        run: |
+          BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$BIN/${TARGET}${API}-clang"
+            echo "CXX_aarch64_linux_android=$BIN/${TARGET}${API}-clang++"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
+          } >> "$GITHUB_ENV"
+      - name: Cek seluruh workspace
+        working-directory: native
+        run: |
+          set -o pipefail
+          cargo check --locked --keep-going --workspace --target "$TARGET" 2>&1 | tee ../check.log
+      - name: Ringkas galat
+        if: failure()
+        run: |
+          echo "== crate gagal"; grep -E 'could not compile|failed to run custom build' check.log | sort | uniq -c
+          echo "== galat pertama"; grep -A8 -E '^error' check.log | head -n 150
