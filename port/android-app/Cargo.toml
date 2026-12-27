@@ -1,0 +1,39 @@
+# Aplikasi percobaan GPUI di Android. Workspace sendiri, supaya build desktop dan native/Cargo.lock
+# tidak berubah. Jalankan cargo dari native/ (toolchain) dengan --manifest-path ini.
+[package]
+name = "rscode-android"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.15"
+anyhow = "1"
+futures = "0.3"
+gpui = { git = "https://github.com/longbridge/gpui-fast", rev = "c606fa619ddeed9fb6b2635a9a3ecba31b70f99e" }
+gpui_renderer_wgpu = { git = "https://github.com/longbridge/gpui-fast", rev = "c606fa619ddeed9fb6b2635a9a3ecba31b70f99e" }
+log = "0.4"
+raw-window-handle = "0.6"
+uuid = "1"
+
+# Sama dengan native/Cargo.toml.
+[patch."https://github.com/longbridge/gpui-fast"]
+gpui = { path = "../../native/vendor/gpui-fast/crates/gpui" }
+
+[patch.crates-io]
+khronos-egl = { path = "../../native/vendor/khronos-egl" }
+
+[profile.release]
+debug = false
+strip = true
+lto = false

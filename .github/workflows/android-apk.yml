@@ -1,0 +1,54 @@
+# Langkah 3b: APK percobaan, satu jendela GPUI berisi teks.
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+    paths: [".github/workflows/android-apk.yml", "port/android-app/**", "native/vendor/gpui-fast/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TARGET: aarch64-linux-android
+      API: "29"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang target Rust Android
+        working-directory: native
+        run: rustup target add "$TARGET"
+      - name: Arahkan compiler ke NDK
+        run: |
+          BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$BIN/${TARGET}${API}-clang"
+            echo "CXX_aarch64_linux_android=$BIN/${TARGET}${API}-clang++"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
+          } >> "$GITHUB_ENV"
+      - name: Build library
+        working-directory: native
+        run: |
+          # Mulai dari versi dependensi yang sama dengan desktop
+          cp Cargo.lock ../port/android-app/Cargo.lock
+          set -o pipefail
+          cargo build --release --target "$TARGET" --manifest-path ../port/android-app/Cargo.toml 2>&1 | tee ../android-apk.log
+      - name: Kemas APK
+        run: |
+          set -o pipefail
+          port/android-app/build-apk.sh 2>&1 | tee -a android-apk.log
+      # Anotasi terlihat di halaman run tanpa membuka log
+      - name: Tampilkan galat
+        if: failure()
+        run: |
+          MSG=$( (grep -A12 -E '^error' android-apk.log || tail -n 30 android-apk.log) | head -n 40)
+          MSG=${MSG//'%'/'%25'}
+          echo "::error title=Build APK gagal::${MSG//$'\n'/'%0A'}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rscode-android-apk
+          path: port/android-app/target/rscode-android.apk
