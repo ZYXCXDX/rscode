@@ -11,7 +11,7 @@ use gpui::{
     Bounds, Capslock, DevicePixels, DispatchEventResult, GpuSpecs, Modifiers, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput,
     PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions,
-    Scene, ScrollDelta, ScrollWheelEvent, Size, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea,
+    Scene, ScrollDelta, ScrollEvent, Size, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea,
     WindowVisibility, point, px, size,
 };
 use gpui_renderer_wgpu::{GpuContext, WgpuRenderer, WgpuSurfaceConfig};
@@ -225,8 +225,9 @@ impl WindowState {
             emit!(
                 self,
                 input,
-                PlatformInput::ScrollWheel(ScrollWheelEvent {
-                    position,
+                PlatformInput::Scroll(ScrollEvent {
+                    // The pan stays with what it began on.
+                    position: drag.start,
                     delta: ScrollDelta::Pixels(delta),
                     ..Default::default()
                 })
