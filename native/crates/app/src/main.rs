@@ -9,6 +9,8 @@
 mod action_list;
 mod app_icon;
 mod accessibility_signals;
+#[cfg(target_os = "android")]
+mod android;
 mod anything_quick_access;
 mod argv;
 mod cli;
@@ -188,8 +190,12 @@ use theme::load_theme;
 use workbench::Workbench;
 
 fn main() -> anyhow::Result<()> {
+    run(std::env::args().collect())
+}
+
+/// `args` with the program first; Android's entry (android.rs) makes its own.
+fn run(args: Vec<String>) -> anyhow::Result<()> {
     perf::mark("code/didStartMain");
-    let args: Vec<String> = std::env::args().collect();
     let cli_start = cli::is_cli_start(std::env::var_os("ELECTRON_RUN_AS_NODE").is_some(), &args);
     if !cli_start {
         // An inherited one would reach the extension host and every program the app starts.

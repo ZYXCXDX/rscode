@@ -1,0 +1,82 @@
+# Langkah 4b: APK berisi editor RSCode (crate app).
+name: Android Editor APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+    paths: [".github/workflows/android-editor.yml", "port/android-app/**", "native/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TARGET: aarch64-linux-android
+      API: "29"
+      RSCODE_ANDROID_BUILD: ${{ github.run_id }}
+      # Profil rilis desktop (LTO penuh, satu unit) terlalu lambat untuk percobaan.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_DEBUG: "false"
+      CARGO_PROFILE_RELEASE_STRIP: "symbols"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambil source VS Code 1.151.0
+        run: git clone --depth 1 --branch 1.151.0 https://github.com/microsoft/vscode upstream
+      - name: Pasang target Rust Android
+        working-directory: native
+        run: rustup target add "$TARGET"
+      - name: Arahkan compiler ke NDK
+        run: |
+          BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          {
+            echo "CC_aarch64_linux_android=$BIN/${TARGET}${API}-clang"
+            echo "CXX_aarch64_linux_android=$BIN/${TARGET}${API}-clang++"
+            echo "AR_aarch64_linux_android=$BIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
+          } >> "$GITHUB_ENV"
+      - name: Zig 0.17.1
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - run: port/tools/build/fetch-ghostty-zig-packages
+      - name: Build library
+        working-directory: native
+        run: |
+          # app hanya punya binary; di runner ini saja ia juga dibuat sebagai library untuk NativeActivity.
+          printf '\n[lib]\nname = "rscode_android"\npath = "src/main.rs"\ncrate-type = ["cdylib"]\n' >> crates/app/Cargo.toml
+          set -o pipefail
+          cargo build --release --target "$TARGET" -p app --lib 2>&1 | tee ../build.log
+      - name: Kumpulkan file VS Code
+        run: |
+          mkdir -p assets stage/node_modules/@vscode
+          cp upstream/product.json upstream/package.json stage/
+          tar -C upstream -cf - --exclude=node_modules --exclude=test --exclude='vscode-*-tests' --exclude=vscode-test-resolver extensions \
+            src/vs/platform/accessibilitySignal/browser/media src/vs/workbench/browser/media \
+            src/vs/workbench/contrib/extensions/browser/media src/vs/workbench/contrib/markdown/browser/markdownDocumentRenderer.ts \
+            src/vs/editor/common/model/textModel.ts | tar -C stage -xf -
+          VERSION=$(node -p "const p = require('./upstream/package.json'); (p.dependencies['@vscode/codicons'] || p.devDependencies['@vscode/codicons'])")
+          (cd "$RUNNER_TEMP" && npm pack "@vscode/codicons@$VERSION" >/dev/null && tar xzf vscode-codicons-*.tgz && mv package codicons)
+          mv "$RUNNER_TEMP/codicons" stage/node_modules/@vscode/codicons
+          ls stage/node_modules/@vscode/codicons/src/icons/gear.svg
+          tar -C stage -cf assets/vscode.tar .
+          ls -lh assets/vscode.tar
+      - name: Kemas APK
+        run: |
+          set -o pipefail
+          LIB="$PWD/native/target/$TARGET/release/librscode_android.so" MANIFEST="$PWD/port/android-app/editor-manifest.xml" \
+            ASSETS="$PWD/assets" OUT="$PWD/rscode-editor.apk" port/android-app/build-apk.sh 2>&1 | tee -a build.log
+      - name: Tampilkan galat
+        if: failure()
+        run: |
+          MSG=$( (grep -A12 -E '^error' build.log || tail -n 30 build.log) | head -n 60)
+          echo "$MSG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rscode-editor-apk
+          path: rscode-editor.apk

@@ -155,8 +155,10 @@ impl AndroidPlatform {
             };
             let pointer = motion.pointer_at_index(0);
             match motion.action() {
-                MotionAction::Down => window.touch(pointer.x(), pointer.y(), true),
-                MotionAction::Up => window.touch(pointer.x(), pointer.y(), false),
+                MotionAction::Down => window.touch_down(pointer.x(), pointer.y()),
+                MotionAction::Move => window.touch_move(pointer.x(), pointer.y()),
+                MotionAction::Up => window.touch_up(pointer.x(), pointer.y()),
+                MotionAction::Cancel => window.touch_cancel(),
                 _ => {}
             }
             InputStatus::Handled

@@ -9,9 +9,9 @@ use android_activity::AndroidApp;
 use android_activity::ndk::native_window::NativeWindow;
 use gpui::{
     Bounds, Capslock, DevicePixels, DispatchEventResult, GpuSpecs, Modifiers, MouseButton,
-    MouseDownEvent, MouseUpEvent, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformAtlas, PlatformDisplay, PlatformInput,
     PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel, RequestFrameOptions,
-    Scene, Size, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea,
+    Scene, ScrollDelta, ScrollWheelEvent, Size, WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea,
     WindowVisibility, point, px, size,
 };
 use gpui_renderer_wgpu::{GpuContext, WgpuRenderer, WgpuSurfaceConfig};
@@ -54,7 +54,15 @@ macro_rules! emit {
     }};
 }
 
+#[derive(Clone, Copy)]
+struct Drag {
+    start: Point<Pixels>,
+    last: Point<Pixels>,
+    scrolling: bool,
+}
+
 pub struct WindowState {
+    drag: Cell<Option<Drag>>,
     app: AndroidApp,
     renderer: RefCell<WgpuRenderer>,
     gpu: GpuContext,
@@ -96,6 +104,7 @@ impl WindowState {
         )?;
         Ok(Rc::new(Self {
             app,
+            drag: Cell::default(),
             renderer: RefCell::new(renderer),
             gpu,
             callbacks: RefCell::default(),
@@ -186,12 +195,64 @@ impl WindowState {
         );
     }
 
-    /// A finger is the left mouse button. `x` and `y` are physical pixels.
-    pub fn touch(&self, x: f32, y: f32, down: bool) {
+    fn position(&self, x: f32, y: f32) -> Point<Pixels> {
         let scale = self.scale();
-        let position = point(px(x / scale), px(y / scale));
+        point(px(x / scale), px(y / scale))
+    }
+
+    /// One finger: a tap is a left click, a drag scrolls. `x` and `y` are physical pixels.
+    pub fn touch_down(&self, x: f32, y: f32) {
+        let position = self.position(x, y);
+        self.drag.set(Some(Drag {
+            start: position,
+            last: position,
+            scrolling: false,
+        }));
+    }
+
+    pub fn touch_move(&self, x: f32, y: f32) {
+        let Some(mut drag) = self.drag.get() else {
+            return;
+        };
+        let position = self.position(x, y);
+        let moved = position - drag.start;
+        // Android's touch slop: less than this is still a tap.
+        drag.scrolling |= moved.x.abs() > px(8.) || moved.y.abs() > px(8.);
+        if drag.scrolling {
+            let delta = position - drag.last;
+            drag.last = position;
+            self.pointer.set(position);
+            emit!(
+                self,
+                input,
+                PlatformInput::ScrollWheel(ScrollWheelEvent {
+                    position,
+                    delta: ScrollDelta::Pixels(delta),
+                    ..Default::default()
+                })
+            );
+        }
+        self.drag.set(Some(drag));
+    }
+
+    pub fn touch_up(&self, x: f32, y: f32) {
+        if self.drag.take().is_none_or(|drag| drag.scrolling) {
+            return;
+        }
+        let position = self.position(x, y);
         self.pointer.set(position);
-        let input = if down {
+        emit!(
+            self,
+            input,
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            })
+        );
+        emit!(
+            self,
+            input,
             PlatformInput::MouseDown(MouseDownEvent {
                 button: MouseButton::Left,
                 position,
@@ -199,15 +260,21 @@ impl WindowState {
                 click_count: 1,
                 first_mouse: false,
             })
-        } else {
+        );
+        emit!(
+            self,
+            input,
             PlatformInput::MouseUp(MouseUpEvent {
                 button: MouseButton::Left,
                 position,
                 modifiers: Modifiers::default(),
                 click_count: 1,
             })
-        };
-        emit!(self, input, input);
+        );
+    }
+
+    pub fn touch_cancel(&self) {
+        self.drag.set(None);
     }
 }
 

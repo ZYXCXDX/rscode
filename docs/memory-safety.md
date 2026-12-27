@@ -37,6 +37,7 @@ Every file of `native/crates` that has `unsafe` code, with what it calls and the
 | File | Calls | Relies on |
 |---|---|---|
 | `app/src/accessibility_signals.rs` | MCI `mciSendStringW` | A NUL-terminated command alive for the call, no return buffer. |
+| `app/src/android.rs` | `android_main` symbol, `dup2` onto stderr, `std::env::set_var` | One definition of the symbol. Open descriptors. No app thread runs when the variables are set. |
 | `app/src/app_icon.rs` | AppKit: the Dock icon | Main thread. |
 | `app/src/cli.rs` | Win32 console: attach, handles, screen buffer | NUL-terminated strings and local structs that live for the call. |
 | `app/src/clipboard.rs` | AppKit pasteboard name constants | The constants are set before `main`. |
