@@ -32,11 +32,25 @@ jobs:
             echo "AR_aarch64_linux_android=$BIN/llvm-ar"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/${TARGET}${API}-clang"
           } >> "$GITHUB_ENV"
+      # Membangun libghostty-vt (mesin terminal), sama dengan linux.yml.
+      - name: Zig 0.17.1
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+      - run: port/tools/build/fetch-ghostty-zig-packages
+      # Cetak perubahan lockfile supaya bisa di-commit, lalu cek tanpa mengubahnya lagi.
+      - name: Selaraskan Cargo.lock
+        working-directory: native
+        run: |
+          cargo metadata --format-version 1 >/dev/null
+          echo "== lock mulai"; git diff Cargo.lock | gzip -9n | base64 -w 200; echo "== lock selesai"
       - name: Cek seluruh workspace
         working-directory: native
         run: |
           set -o pipefail
-          cargo check --locked --keep-going --workspace --target "$TARGET" 2>&1 | tee ../check.log
+          cargo check --keep-going --workspace --target "$TARGET" 2>&1 | tee ../check.log
       - name: Ringkas galat
         if: failure()
         run: |

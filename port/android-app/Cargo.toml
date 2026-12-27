@@ -18,13 +18,9 @@ unsafe_op_in_unsafe_fn = "deny"
 [dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }
 android_logger = "0.15"
-anyhow = "1"
-futures = "0.3"
 gpui = { git = "https://github.com/longbridge/gpui-fast", rev = "c606fa619ddeed9fb6b2635a9a3ecba31b70f99e" }
-gpui_renderer_wgpu = { git = "https://github.com/longbridge/gpui-fast", rev = "c606fa619ddeed9fb6b2635a9a3ecba31b70f99e" }
+gpui_platform_android = { path = "../../native/vendor/gpui-fast/crates/gpui_platform_android" }
 log = "0.4"
-raw-window-handle = "0.6"
-uuid = "1"
 
 # Sama dengan native/Cargo.toml.
 [patch."https://github.com/longbridge/gpui-fast"]

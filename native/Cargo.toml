@@ -45,6 +45,7 @@ criterion = "0.8.2"
 # The GPUI crates the port changes, copied from that commit (vendor/README.md); every gpui-fast crate uses them.
 [patch."https://github.com/longbridge/gpui-fast"]
 gpui = { path = "vendor/gpui-fast/crates/gpui" }
+gpui_platform = { path = "vendor/gpui-fast/crates/gpui_platform" }
 gpui_platform_apple = { path = "vendor/gpui-fast/crates/gpui_platform_apple" }
 gpui_platform_linux = { path = "vendor/gpui-fast/crates/gpui_platform_linux" }
 gpui_platform_macos = { path = "vendor/gpui-fast/crates/gpui_platform_macos" }

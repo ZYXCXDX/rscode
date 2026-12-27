@@ -83,6 +83,9 @@ criterion.workspace = true
 gpui_platform = { workspace = true, features = ["headless-renderer", "text-system"] }
 image.workspace = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+gpui_platform_android.workspace = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform_macos.workspace = true
 

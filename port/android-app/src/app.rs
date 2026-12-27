@@ -5,8 +5,6 @@ use gpui::{
     App, Application, Context, MouseButton, Render, Window, WindowOptions, div, prelude::*, px, rgb,
 };
 
-use crate::platform::AndroidPlatform;
-
 struct Trial {
     taps: usize,
 }
@@ -58,13 +56,8 @@ fn android_main(app: AndroidApp) {
             .with_tag("RSCode"),
     );
     std::panic::set_hook(Box::new(|info| log::error!("{info}")));
-    let platform = match AndroidPlatform::new(app) {
-        Ok(platform) => platform,
-        Err(error) => {
-            log::error!("cannot start: {error:#}");
-            return;
-        }
-    };
+    gpui_platform_android::init(app);
+    let platform = gpui_platform_android::current_platform();
     Application::with_platform(platform).run(|cx: &mut App| {
         let opened = cx.open_window_sync(WindowOptions::default(), |_, cx| {
             cx.new(|_| Trial { taps: 0 })

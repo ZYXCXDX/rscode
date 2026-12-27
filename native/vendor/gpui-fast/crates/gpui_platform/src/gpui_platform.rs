@@ -3,6 +3,10 @@
 
 pub use gpui::Platform;
 
+/// `android_main` passes its activity to `gpui_platform_android::init` before [`application`].
+#[cfg(target_os = "android")]
+pub use gpui_platform_android;
+
 #[cfg(target_family = "wasm")]
 pub use gpui_platform_web::WebBackendPreference;
 
@@ -63,6 +67,10 @@ pub fn web_init() {
 /// Returns the default [`Platform`] for the current OS.
 pub fn current_platform(headless: bool) -> Rc<dyn Platform> {
     cfg_select! {
+        target_os = "android" => {
+            let _ = headless;
+            gpui_platform_android::current_platform()
+        }
         target_os = "ios" => gpui_platform_ios::current_platform(headless),
         target_os = "macos" => Rc::new(gpui_platform_macos::MacPlatform::new(headless)),
         target_os = "windows" => Rc::new(
