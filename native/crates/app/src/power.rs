@@ -22,6 +22,12 @@ pub use macos::{on_battery_power, system_idle_time, thermal_state, watch, watch_
 mod windows;
 #[cfg(target_os = "windows")]
 use windows::{Assertion, create_assertion, release_assertion, screen_locked};
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+use android::{Assertion, create_assertion, release_assertion, screen_locked};
+#[cfg(target_os = "android")]
+pub use android::{animations_disabled, on_battery_power, system_idle_time, thermal_state, watch, watch_accessibility_display};
 #[cfg(target_os = "windows")]
 pub use windows::{animations_disabled, high_contrast, on_battery_power, screen_reader, system_idle_time, thermal_state, watch, watch_accessibility_display};
 

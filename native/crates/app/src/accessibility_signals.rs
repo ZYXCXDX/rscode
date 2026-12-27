@@ -359,6 +359,10 @@ impl SoundPlayer {
         }
     }
 
+    // shortcut: no signal sounds on Android yet.
+    #[cfg(target_os = "android")]
+    pub fn play(&mut self, _file_name: &'static str, _volume_percent: f64) {}
+
     #[cfg(target_os = "linux")]
     pub fn play(&mut self, file_name: &'static str, volume_percent: f64) {
         use std::process::Command;

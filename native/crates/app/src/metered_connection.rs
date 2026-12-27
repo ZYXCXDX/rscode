@@ -78,6 +78,10 @@ pub fn watch(updates: UnboundedSender<bool>) {
     });
 }
 
+// shortcut: ConnectivityManager's metered flag is not read yet.
+#[cfg(target_os = "android")]
+pub fn watch(_updates: UnboundedSender<bool>) {}
+
 /// Chromium on Windows (network_cost_change_notifier_win.cc): `INetworkCostManager`'s machine-wide cost, metered
 /// when it is known and not unrestricted. Sent first, then on every `CostChanged`, on an STA thread of its own that
 /// lives as long as the app.

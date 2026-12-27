@@ -2730,7 +2730,7 @@ fn is_tahoe_or_newer() -> bool {
     *TAHOE
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
 fn is_tahoe_or_newer() -> bool {
     false
 }

@@ -566,7 +566,7 @@ impl TerminalInstance {
         let (process, cwd) = (pty.foreground_process(), pty.cwd());
         let process = process.as_deref();
         // node-pty unixTerminal.ts `process` falls back to the launch file if /proc has no name.
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         let process = process.or_else(|| self.launch.executable.to_str());
         let title = process.map(process_name);
         let changed = title.is_some_and(|title| title != self.process_title) || cwd != self.cwd;

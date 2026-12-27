@@ -17,6 +17,12 @@ pub fn running_bundle() -> Option<PathBuf> {
     (bundle.extension()? == "app" && executable.parent()?.ends_with("Contents/MacOS")).then(|| bundle.to_path_buf())
 }
 
+/// The package manager installs and updates an APK.
+#[cfg(target_os = "android")]
+pub fn running_bundle() -> Option<PathBuf> {
+    None
+}
+
 /// The Linux and Windows archive's folder (port/tools/linux/package-linux): the executable beside `resources/app`.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub fn running_bundle() -> Option<PathBuf> {

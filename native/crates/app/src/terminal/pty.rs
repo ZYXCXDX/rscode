@@ -155,13 +155,13 @@ impl Pty {
     }
 
     /// childProcessMonitor.ts `hasChildProcesses`: the shell has a child process, in the foreground or a background job.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     pub fn has_child_processes(&self) -> bool {
         std::fs::read_to_string(format!("/proc/{0}/task/{0}/children", self.pid)).is_ok_and(|children| !children.trim().is_empty())
     }
 
     /// node-pty `process` (pty.cc `pty_getproc` on Linux): the first argument of the foreground process group leader.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     pub fn foreground_process(&self) -> Option<String> {
         // SAFETY: the master fd is open while `self` lives.
         let group = unsafe { libc::tcgetpgrp(self.master.as_raw_fd()) };
@@ -194,7 +194,7 @@ impl Pty {
     }
 
     /// The current directory of the shell (terminalProcess.ts `getCwd`, which reads `/proc/<pid>/cwd` on Linux).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     pub fn cwd(&self) -> Option<String> {
         std::fs::read_link(format!("/proc/{}/cwd", self.pid)).ok().map(|path| path.to_string_lossy().into_owned())
     }
@@ -216,7 +216,7 @@ impl Pty {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 fn foreground_process_name(cmdline: &[u8]) -> Option<String> {
     // node-pty pty.cc `pty_getproc` returns NULL for both EOF and a leading NUL.
     let name = cmdline.split(|byte| *byte == 0).next().filter(|name| !name.is_empty())?;
@@ -330,7 +330,7 @@ fn args_to_command_line(file: &str, args: &[String]) -> String {
 mod tests {
     use super::args_to_command_line;
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn missing_argv_zero_is_not_a_new_process_title() {
         use super::foreground_process_name;
